@@ -1,22 +1,28 @@
-name: Android Build
+name: Android CI & Release
 
 on:
   push:
-    branches: [main, master]
+    branches: [ main, master, develop ]
+    tags:
+      - 'v*'
   pull_request:
-    branches: [main, master]
+    branches: [ main, master, develop ]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Build ARM64 Android
+    name: Build APKs
     runs-on: ubuntu-latest
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -25,56 +31,54 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # GitHub-hosted Ubuntu runners include the Android SDK.
-      # Avoid android-actions/setup-android@v3, which may try to
-      # install the obsolete SDK package named "tools".
-      - name: Configure Android SDK
-        run: |
-          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
-
-      - name: Locate Android SDK manager
-        id: sdk
-        shell: bash
-        run: |
-          SDKMANAGER="$(find "${ANDROID_SDK_ROOT}" -type f -name sdkmanager | sort -V | tail -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "sdkmanager was not found under ${ANDROID_SDK_ROOT}" >&2
-            exit 1
-          fi
-          echo "sdkmanager=$SDKMANAGER" >> "$GITHUB_OUTPUT"
-
-      - name: Accept Android SDK licenses
-        run: yes | "${{ steps.sdk.outputs.sdkmanager }}" --licenses || true
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK packages
         run: |
-          "${{ steps.sdk.outputs.sdkmanager }}" \
-            "platform-tools" \
-            "platforms;android-36" \
-            "build-tools;36.0.0"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-      - name: Grant Gradle execution permission
-        run: chmod +x ./gradlew
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Debug APK
-        run: ./gradlew --no-daemon assembleDebug
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
 
-      - name: Build Release APK
-        run: ./gradlew --no-daemon assembleRelease
+      - name: Decode keystore
+        run: |
+          mkdir -p keystore
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > keystore/release.p12
 
-      - name: Build Release AAB
-        run: ./gradlew --no-daemon bundleRelease
+      - name: Build release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew --no-daemon --stacktrace :app:assembleRelease
 
-      - name: Generate APK size report
-        run: ./gradlew --no-daemon apkSizeReport
+      - name: Report APK size
+        run: find app/build/outputs/apk/release -name '*.apk' -exec ls -lh {} +
 
-      - name: Upload APK and AAB
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: AsistenteVirtualInfantil-ARM64
-          path: |
-            app/build/outputs/apk/**/*.apk
-            app/build/outputs/bundle/**/*.aab
+          name: acere-paga-release
           if-no-files-found: error
           retention-days: 14
+          path: app/build/outputs/apk/release/*.apk
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: app/build/outputs/apk/release/*.apk
+          generate_release_notes: true
+          draft: false
+          prerelease: false
+          clobber: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
