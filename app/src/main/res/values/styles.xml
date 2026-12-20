@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.AsistenteInfantil" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#79D9F2</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">#0B1030</item>
+        <item name="android:statusBarColor">#0B1030</item>
+    </style>
+</resources>
