@@ -12,3 +12,8 @@
 -keep class kotlin.Metadata { *; }
 -dontwarn javax.annotation.**
 -dontwarn org.jetbrains.annotations.**
+
+# Tink (androidx.security:security-crypto) referencia anotaciones de errorprone que no se empaquetan
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**
+-dontwarn javax.annotation.concurrent.**
