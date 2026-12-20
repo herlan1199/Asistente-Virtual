@@ -28,7 +28,7 @@ class GeminiProvider(private val apiKey: String, private val model: String = "ge
     override val isDemo = false
     override suspend fun answer(question: String, history: List<Pair<String,String>>): String {
         val safety = JSONArray().apply {
-            listOf("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT", "HARM_CATEGORY_CIVIC_INTEGRITY").forEach { add(JSONObject().put("category", it).put("threshold", "BLOCK_LOW_AND_ABOVE")) }
+            listOf("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT", "HARM_CATEGORY_CIVIC_INTEGRITY").forEach { put(JSONObject().put("category", it).put("threshold", "BLOCK_LOW_AND_ABOVE")) }
         }
         val prompt = PromptBuilder.build(question, history)
         val body = JSONObject().put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", PromptBuilder.SYSTEM_PROMPT))))
