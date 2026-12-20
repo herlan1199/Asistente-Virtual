@@ -1,6 +1,0 @@
-# Copia este archivo como local.properties y añade tus claves privadas.
-# Sin claves la app funciona automáticamente en modo demo.
-GEMINI_API_KEY=
-OPENAI_API_KEY=
-AI_PROVIDER=gemini
-sdk.dir=/RUTA/A/TU/ANDROID/SDK
