@@ -1,0 +1,77 @@
+name: Android Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build Release ARM64 (arm64-v8a, firma debug)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Los runners de GitHub ya incluyen el Android SDK.
+      - name: Configure Android SDK
+        run: |
+          echo "ANDROID_HOME=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Locate Android SDK manager
+        id: sdk
+        shell: bash
+        run: |
+          SDKMANAGER="$(find "${ANDROID_SDK_ROOT}" -type f -name sdkmanager | sort -V | tail -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "sdkmanager was not found under ${ANDROID_SDK_ROOT}" >&2
+            exit 1
+          fi
+          echo "sdkmanager=$SDKMANAGER" >> "$GITHUB_OUTPUT"
+
+      - name: Accept Android SDK licenses
+        run: yes | "${{ steps.sdk.outputs.sdkmanager }}" --licenses > /dev/null || true
+
+      - name: Install Android SDK packages
+        run: |
+          "${{ steps.sdk.outputs.sdkmanager }}" \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0"
+
+      - name: Grant Gradle execution permission
+        run: chmod +x ./gradlew
+
+      # Release (R8 + recorte de recursos), solo arm64-v8a, firmado con el keystore debug.
+      - name: Build Release APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: APK size report
+        run: ./gradlew --no-daemon apkSizeReport
+
+      - name: Verify signature
+        run: |
+          APK="$(ls app/build/outputs/apk/release/*.apk | head -n 1)"
+          echo "APK: $APK"
+          "${ANDROID_SDK_ROOT}/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | head -n 5
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gary-arm64-v8a-release
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
