@@ -25,10 +25,9 @@ android {
         buildConfigField("String", "GEMINI_API_KEY", quotedBuildConfig(localProps.getProperty("GEMINI_API_KEY", "")))
         buildConfigField("String", "OPENAI_API_KEY", quotedBuildConfig(localProps.getProperty("OPENAI_API_KEY", "")))
         buildConfigField("String", "AI_PROVIDER", quotedBuildConfig(localProps.getProperty("AI_PROVIDER", "gemini")))
-        resourceConfigurations += listOf("es", "en")
+        vectorDrawables { useSupportLibrary = true }
     }
     buildFeatures { compose = true; buildConfig = true }
-    vectorDrawables { useSupportLibrary = true }
     buildTypes {
         debug { isMinifyEnabled = false }
         release {
@@ -51,7 +50,10 @@ android {
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES", "META-INF/*.version")
     }
-    androidResources { noCompress += listOf("db") }
+    androidResources {
+        noCompress += listOf("db")
+        localeFilters += listOf("es", "en")
+    }
     buildTypes.configureEach { manifestPlaceholders["appName"] = "Asistente Virtual Infantil" }
     lint { abortOnError = false; checkReleaseBuilds = true }
 }
