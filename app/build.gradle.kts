@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
@@ -26,6 +27,10 @@ android {
         buildConfigField("String", "OPENAI_API_KEY", quotedBuildConfig(localProps.getProperty("OPENAI_API_KEY", "")))
         buildConfigField("String", "AI_PROVIDER", quotedBuildConfig(localProps.getProperty("AI_PROVIDER", "gemini")))
         vectorDrawables { useSupportLibrary = true }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
     buildTypes {
@@ -56,6 +61,10 @@ android {
     }
     buildTypes.configureEach { manifestPlaceholders["appName"] = "Asistente Virtual Infantil" }
     lint { abortOnError = false; checkReleaseBuilds = true }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
 kapt { correctErrorTypes = true }
